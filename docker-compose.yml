@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  postgres-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: bank_db
+    ports:
+      - "5432:5432"
+
+  hz1:
+    image: hazelcast/hazelcast:5.3.6
+    ports:
+      - "5701:5701"
+  hz2:
+    image: hazelcast/hazelcast:5.3.6
+  hz3:
+    image: hazelcast/hazelcast:5.3.6
+
+  counter-service:
+    build:
+      context: .
+      dockerfile: counter_service/Dockerfile
+    ports:
+      - "8082:8000"
+    depends_on:
+      - postgres-db
+
+  logging1:
+    build:
+      context: .
+      dockerfile: logging_service/Dockerfile
+    environment:
+      - INSTANCE_NAME=Logging-Node-1
+    depends_on:
+      - hz1
+      - hz2
+      - hz3
+  logging2:
+    build:
+      context: .
+      dockerfile: logging_service/Dockerfile
+    environment:
+      - INSTANCE_NAME=Logging-Node-2
+    depends_on:
+      - hz1
+      - hz2
+      - hz3
+  logging3:
+    build:
+      context: .
+      dockerfile: logging_service/Dockerfile
+    environment:
+      - INSTANCE_NAME=Logging-Node-3
+    depends_on:
+      - hz1
+      - hz2
+      - hz3
+
+  # Facade Service
+  facade-service:
+    build:
+      context: .
+      dockerfile: facade_service/Dockerfile
+    ports:
+      - "8080:8000"
+    depends_on:
+      - logging1
+      - logging2
+      - logging3
+      - counter-service
